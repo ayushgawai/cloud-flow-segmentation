@@ -105,11 +105,17 @@ its tenant's graph.
 
 ### Sanity runs
 
-> **Not captured yet.** This build was finished in an environment with no Go
-> toolchain and no container runtime, so the command above has not been run
-> and no numbers are claimed here. Paste the output of the command above here.
-> Expect the in-memory figures to be far above what the Compose stack sustains,
-> because the PostgreSQL path starts one `psql` process per Kafka record.
+Captured from the GitHub Actions run (ubuntu-latest, scaled down to 20,000 records):
+
+```
+$ go run ./cmd/loadtest -records 20000
+records=20000 tenants=8 partitions=6 (busy=6) buffer=256
+elapsed=222ms throughput=90222 records/s
+event_to_insight p50=272µs p95=5.006ms p99=11.312ms max=13.925ms
+```
+
+These are in-memory figures. The Compose stack with PostgreSQL is far slower, because the
+PostgreSQL path starts one `psql` process per Kafka record (see Limitations).
 
 ## Limitations
 
