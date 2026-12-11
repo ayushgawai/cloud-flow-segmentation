@@ -1,0 +1,6 @@
+apiVersion: v2
+name: cloud-flow
+description: Ingest, aggregate and query multi-tenant cloud flow logs
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

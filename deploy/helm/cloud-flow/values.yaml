@@ -1,0 +1,26 @@
+image:
+  repository: cloud-flow
+  tag: local
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+# Existing Secret in the release namespace with TENANT_TOKENS and DATABASE_URL.
+existingSecret: cloud-flow-credentials
+kafka:
+  brokers: kafka:9092
+  topic: flows
+  group: flow-workers
+  createTopic: true
+  cliImage: apache/kafka:3.9.1
+  partitions: 6
+  replicationFactor: 1
+replicas:
+  ingest: 1
+  worker: 1
+  api: 1
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {memory: 256Mi}
+monitoring:
+  # Requires Prometheus Operator CRDs; match your Prometheus selectors here.
+  enabled: false
+  labels: {}

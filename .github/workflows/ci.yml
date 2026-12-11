@@ -1,0 +1,61 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: go build ./cmd/...
+      - name: Load test (in-process, scaled down)
+        run: go run ./cmd/loadtest -records 20000
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+      - run: docker compose config --quiet
+      - run: helm lint deploy/helm/cloud-flow --strict --set monitoring.enabled=true
+      - run: helm template check deploy/helm/cloud-flow --set monitoring.enabled=true > /dev/null
+      - run: terraform -chdir=deploy/terraform fmt -check
+      - run: terraform -chdir=deploy/terraform init -backend=false -input=false
+      - run: terraform -chdir=deploy/terraform validate
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install PostgreSQL client
+        run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: Start pipeline
+        run: |
+          docker compose build ingest
+          docker compose up -d --wait --wait-timeout 180
+      - name: Verify Prometheus scrape and rule configuration
+        run: docker compose exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+      - name: Run integration tests
+        env:
+          DATABASE_URL: postgres://flow:flow@127.0.0.1:15432/flow?sslmode=disable
+          KAFKA_BROKERS: 127.0.0.1:19092
+          KAFKA_TOPIC: flows
+        run: go test -race -count=1 ./...
+      - name: Ingest from three providers and verify tenant-isolated reads
+        run: bash deploy/smoke.sh
+      - if: failure()
+        run: docker compose logs --no-color --tail 100
+      - if: always()
+        run: docker compose down -v

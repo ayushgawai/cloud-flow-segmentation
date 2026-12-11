@@ -1,0 +1,31 @@
+{{- if .Values.kafka.createTopic }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "cloud-flow.name" . }}-topic
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  activeDeadlineSeconds: 240
+  backoffLimit: 4
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: create-topic
+          image: {{ .Values.kafka.cliImage | quote }}
+          command: ["/opt/kafka/bin/kafka-topics.sh"]
+          args:
+            - --bootstrap-server
+            - {{ .Values.kafka.brokers | quote }}
+            - --create
+            - --if-not-exists
+            - --topic
+            - {{ .Values.kafka.topic | quote }}
+            - --partitions
+            - {{ .Values.kafka.partitions | quote }}
+            - --replication-factor
+            - {{ .Values.kafka.replicationFactor | quote }}
+{{- end }}

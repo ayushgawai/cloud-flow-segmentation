@@ -1,0 +1,9 @@
+.cache/
+.tmp/
+bin/
+coverage.out
+.env
+*.tfstate*
+.terraform/
+*.tfplan
+.DS_Store

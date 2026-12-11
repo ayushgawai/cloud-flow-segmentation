@@ -1,0 +1,20 @@
+groups:
+  - name: cloud-flow
+    rules:
+      - alert: FlowWorkerBehind
+        expr: max by (instance, partition) (flow_ingestion_lag_records) > 10000
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Worker {{ $labels.instance }} is more than 10,000 records behind on partition {{ $labels.partition }}"
+      - alert: FlowRecordsDropped
+        expr: sum by (instance) (increase(flow_dropped_records_total[5m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Records were discarded by {{ $labels.instance }} within the last five minutes"
+      - alert: FlowTargetDown
+        expr: up{component=~"ingest|worker|api",job="cloud-flow"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Prometheus cannot scrape {{ $labels.instance }}"

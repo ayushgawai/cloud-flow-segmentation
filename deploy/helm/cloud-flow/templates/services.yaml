@@ -1,0 +1,20 @@
+{{- range $name := list "ingest" "worker" "api" }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "cloud-flow.name" $ }}-{{ $name }}
+  labels:
+    {{- include "cloud-flow.selector" $ | nindent 4 }}
+    component: {{ $name }}
+    flow_job: cloud-flow
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "cloud-flow.selector" $ | nindent 4 }}
+    component: {{ $name }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+{{- end }}

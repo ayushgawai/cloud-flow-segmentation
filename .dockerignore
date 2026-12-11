@@ -1,0 +1,7 @@
+.cache
+.tmp
+bin
+.git
+.env
+**/.terraform
+**/*.tfstate*

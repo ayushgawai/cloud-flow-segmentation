@@ -1,0 +1,76 @@
+{{- range $name := list "ingest" "worker" "api" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "cloud-flow.name" $ }}-{{ $name }}
+  labels:
+    {{- include "cloud-flow.selector" $ | nindent 4 }}
+    component: {{ $name }}
+spec:
+  replicas: {{ index $.Values.replicas $name }}
+  selector:
+    matchLabels:
+      {{- include "cloud-flow.selector" $ | nindent 6 }}
+      component: {{ $name }}
+  template:
+    metadata:
+      labels:
+        {{- include "cloud-flow.selector" $ | nindent 8 }}
+        component: {{ $name }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: {{ $name }}
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          command: [{{ $name | quote }}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            {{- if ne $name "api" }}
+            - name: KAFKA_BROKERS
+              value: {{ $.Values.kafka.brokers | quote }}
+            - name: KAFKA_TOPIC
+              value: {{ $.Values.kafka.topic | quote }}
+            {{- end }}
+            {{- if eq $name "worker" }}
+            - name: KAFKA_GROUP
+              value: {{ $.Values.kafka.group | quote }}
+            {{- end }}
+            {{- if ne $name "ingest" }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.existingSecret | quote }}, key: DATABASE_URL}
+            {{- end }}
+            {{- if ne $name "worker" }}
+            - name: TENANT_TOKENS
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.existingSecret | quote }}, key: TENANT_TOKENS}
+            {{- end }}
+          resources: {{ toYaml $.Values.resources | nindent 12 }}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 3
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+{{- end }}
